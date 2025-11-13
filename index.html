@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard do Projeto TaskFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+        
+        .nav-button.active {
+            background-color: #3B82F6; 
+            color: #FFFFFF;
+        }
+        
+        .nav-button:not(.active) {
+            background-color: #E5E7EB;
+            color: #374151;
+        }
+        
+        .nav-button:not(.active):hover {
+            background-color: #D1D5DB;
+        }
+
+        .card-content {
+            display: none;
+        }
+        
+        .card-content.active {
+            display: block;
+        }
+
+        .sub-nav-button {
+            transition: all 0.3s ease;
+        }
+
+        .sub-nav-button.active {
+            background-color: #DBEAFE;
+            color: #1D4ED8;
+            font-weight: 600;
+        }
+
+        .sub-nav-button:not(.active) {
+            background-color: #F3F4F6;
+            color: #4B5563;
+        }
+        
+        .sub-nav-button:not(.active):hover {
+            background-color: #E5E7EB;
+        }
+
+        .sub-card-content {
+            display: none;
+        }
+        
+        .sub-card-content.active {
+            display: block;
+        }
+
+        .command-output {
+            background-color: #1F2937;
+            color: #F9FAFB;
+            font-family: monospace;
+            padding: 0.75rem;
+            border-radius: 0.375rem;
+            min-height: 3.5rem;
+            display: flex;
+            align-items: center;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .command-output .placeholder {
+            color: #6B7280;
+            font-style: italic;
+        }
+        
+        .accordion-content {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: A estrutura do SPA é um dashboard de 4 abas. Aba 1 (Visão Geral): KPIs e gráficos do escopo. Aba 2 (Backlog Detalhado): Filtro interativo dos 35 cards. Aba 3 (Processos & Práticas): Restaurada para incluir Otimizações de Processo e Boas Práticas (DOs/DON'Ts). A Aba "Riscos" foi removida. Aba 4 (Guias & Ferramentas): Reestruturada com 5 sub-abas para melhor organização: Gerador, Setup, Trabalho Dia a Dia, Padrões de Código (novo) e Git Avançado (novo), contendo guias de Code Review e Resolução de Conflitos. -->
+    <!-- Visualization & Content Choices: 
+        1. Info: Carga de trabalho (horas) por Sprint -> Goal: Comparar -> Viz: Gráfico de Barras -> Interaction: Tooltip -> Justification: Fácil de comparar volumes de trabalho -> Library: Chart.js
+        2. Info: Distribuição de tipo de tarefa (cards) -> Goal: Informar proporção -> Viz: Gráfico de Rosca -> Interaction: Tooltip -> Justification: Mostra a composição do backlog -> Library: Chart.js
+        3. Info: Carga de trabalho (horas) por Módulo (Sprint 1) -> Goal: Comparar -> Viz: Gráfico de Área Polar -> Interaction: Tooltip -> Justification: Visualiza a distribuição de esforço -> Library: Chart.js
+        4. Info: Lista de todos os 35 cards -> Goal: Organizar/Informar -> Viz: Seções de Cards HTML filtráveis -> Interaction: Botões de filtro (JS) -> Justification: Permite ao usuário focar em um backlog. -> Library: Vanilla JS
+        5. Info: Otimizações de Processo -> Goal: Organizar -> Viz: Acordeão HTML/JS (Restaurado) -> Interaction: Click para expandir/recolher -> Justification: Compacta grandes blocos de texto. -> Library: Vanilla JS
+        6. Info: Boas Práticas -> Goal: Informar -> Viz: Cards HTML (Restaurado) -> Interaction: Nenhuma -> Justification: Apresenta informação textual crítica. -> Library: HTML/Tailwind
+        7. Info: Guias de Setup, Padrões, Trello, PR -> Goal: Informar/Instruir -> Viz: Blocos de texto, listas e código HTML formatados, agora organizados em 5 sub-abas. -> Interaction: Navegação de sub-abas (JS) -> Justification: Arquitetura de informação melhorada, com novos guias de Python, Code Review e Resolução de Conflitos. -> Library: HTML/Tailwind/Vanilla JS
+        8. Info: Gerador de Comandos (Feature/Commit) -> Goal: Ajudar/Automatizar -> Viz: Formulário HTML (inputs, select, botões) e blocos de explicação. -> Interaction: Input de texto, seleção, clique de botão. -> Justification: Ferramenta de utilidade que ensina o padrão. -> Library: Vanilla JS
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <div class="container mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+        
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Dashboard do Projeto TaskFlow</h1>
+            <p class="text-lg text-gray-600 mt-1">Uma análise interativa do plano de projeto, backlog e guias do desenvolvedor.</p>
+        </header>
+
+        <nav class="mb-8 flex flex-wrap gap-2">
+            <button id="nav-overview" class="nav-button active py-2 px-4 rounded-lg font-medium" data-target="content-overview">
+                Visão Geral
+            </button>
+            <button id="nav-backlog" class="nav-button py-2 px-4 rounded-lg font-medium" data-target="content-backlog">
+                Backlog Detalhado (Cards)
+            </button>
+            <button id="nav-strategy" class="nav-button py-2 px-4 rounded-lg font-medium" data-target="content-strategy">
+                Processos & Práticas
+            </button>
+            <button id="nav-guides" class="nav-button py-2 px-4 rounded-lg font-medium" data-target="content-guides">
+                Guias & Ferramentas
+            </button>
+        </nav>
+
+        <main>
+            <section id="content-overview" class="card-content active">
+                <p class="text-gray-700 mb-6">
+                    Esta é a visão geral do projeto TaskFlow, resumindo o escopo total. Os gráficos abaixo quantificam o esforço estimado, a distribuição de tarefas por tipo e a carga de trabalho planejada para os módulos principais no Sprint 1.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h3 class="text-sm font-medium text-gray-500 uppercase tracking-wider">Total de Cards</h3>
+                        <p class="text-3xl font-bold text-gray-900">35</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h3 class="text-sm font-medium text-gray-500 uppercase tracking-wider">Horas Estimadas</h3>
+                        <p class="text-3xl font-bold text-gray-900">71.5h</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h3 class="text-sm font-medium text-gray-500 uppercase tracking-wider">Sprints</h3>
+                        <p class="text-3xl font-bold text-gray-900">4</p>
+                        <p class="text-sm text-gray-500">(Sprint 0, 1, 2, 3)</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h3 class="text-sm font-medium text-gray-500 uppercase tracking-wider">Equipe</h3>
+                        <p class="text-3xl font-bold text-gray-900">4 Devs</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-xl font-semibold mb-4 text-center">Carga de Trabalho por Sprint (Horas)</h2>
+                        <div class="chart-container">
+                            <canvas id="sprintHoursChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-xl font-semibold mb-4 text-center">Distribuição de Cards por Tipo</h2>
+                        <div class="chart-container" style="max-width: 400px; height: 350px;">
+                            <canvas id="cardTypeChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-md lg:col-span-2">
+                        <h2 class="text-xl font-semibold mb-4 text-center">Esforço por Módulo (Sprint 1 - Horas)</h2>
+                        <p class="text-center text-gray-600 mb-4">Analisa a distribuição do esforço de desenvolvimento principal no Sprint 1.</p>
+                        <div class="chart-container" style="max-width: 450px; height: 350px;">
+                            <canvas id="sprint1ModuleChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="content-backlog" class="card-content">
+                <p class="text-gray-700 mb-6">
+                    Explore o backlog completo do projeto. Use os filtros para navegar entre os Sprints e ver os detalhes de cada tarefa planejada. O comando para iniciar a `feature` já está incluído em cada card.
+                </p>
+                <div class="mb-6 flex flex-wrap gap-2">
+                    <button class="backlog-filter-btn active bg-blue-600 text-white py-2 px-4 rounded-lg font-medium" data-sprint="all">Todos</button>
+                    <button class="backlog-filter-btn bg-gray-200 text-gray-700 py-2 px-4 rounded-lg font-medium" data-sprint="sprint-0">Sprint 0 (Setup)</button>
+                    <button class="backlog-filter-btn bg-gray-200 text-gray-700 py-2 px-4 rounded-lg font-medium" data-sprint="sprint-1">Sprint 1 (Core)</button>
+                    <button class="backlog-filter-btn bg-gray-200 text-gray-700 py-2 px-4 rounded-lg font-medium" data-sprint="sprint-2">Sprint 2 (Testes)</button>
+                    <button class="backlog-filter-btn bg-gray-200 text-gray-700 py-2 px-4 rounded-lg font-medium" data-sprint="sprint-3">Sprint 3 (Docs)</button>
+                    <button class="backlog-filter-btn bg-gray-200 text-gray-700 py-2 px-4 rounded-lg font-medium" data-sprint="extras">Extras</button>
+                </div>
+                
+                <div id="backlog-container" class="space-y-6">
+                    <div class="sprint-group" data-sprint-id="sprint-0">
+                        <h2 class="text-2xl font-bold mb-4 border-b pb-2">🚀 SPRINT 0 - SETUP INICIAL</h2>
+                        
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 1: Setup do Repositório</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ setup, urgente | ⏱️ 1h</p>
+                            <p class="mb-2"><strong>Descrição:</strong> Criar repositório no GitHub e configurar estrutura inicial do projeto</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">N/A (Tarefa de setup)</code>
+                        </div>
+                        
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 2: Configuração Git Flow Individual</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ setup, individual | ⏱️ 30min</p>
+                            <p class="mb-2"><strong>Descrição:</strong> Cada desenvolvedor deve configurar Git Flow em sua máquina</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">N/A (Tarefa de setup)</code>
+                        </div>
+                        
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 3: Definir Padrões de Código</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ setup, documentação | ⏱️ 1h</p>
+                            <p class="mb-2"><strong>Descrição:</strong> Definir e documentar padrões de código e boas práticas da equipe</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start docs/padroes-projeto</code>
+                        </div>
+                    </div>
+                    
+                    <div class="sprint-group" data-sprint-id="sprint-1">
+                        <h2 class="text-2xl font-bold mb-4 border-b pb-2">🔵 SPRINT 1 - DEV 1 (main.py)</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 4: Menu Principal</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ feature, main, prioridade-alta | ⏱️ 3h</p>
+                            <p class="mb-2"><strong>Descrição:</strong> Implementar menu interativo no terminal com todas as opções do sistema</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start main/menu-principal</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 5: Fluxo de Autenticação</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ feature, main, integração | ⏱️ 2h | ⚠️ Depende de: Card 9</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start main/fluxo-autenticacao</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 6: Menu de Tarefas</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ feature, main, prioridade-alta | ⏱️ 3h | ⚠️ Depende de: Card 13</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start main/menu-tarefas</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 7: Tratamento Global de Erros</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ feature, main, qualidade | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start main/tratamento-erros</code>
+                        </div>
+
+                        <h2 class="text-2xl font-bold mt-8 mb-4 border-b pb-2">🟢 SPRINT 1 - DEV 2 (usuarios.py)</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 8: Estrutura do Módulo Usuários</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 2 | 🏷️ feature, usuarios, base | ⏱️ 1h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start usuarios/estrutura-base</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 9: Cadastro de Usuários</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 2 | 🏷️ feature, usuarios, prioridade-alta | ⏱️ 3h | ⚠️ Depende de: Card 8, Card 18</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start usuarios/cadastro</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 10: Autenticação (Login)</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 2 | 🏷️ feature, usuarios, prioridade-alta | ⏱️ 2h | ⚠️ Depende de: Card 9, Card 18</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start usuarios/autenticacao</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 11: Validações de Email e Senha</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 2 | 🏷️ feature, usuarios, validação | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start usuarios/validacoes</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 12: Listar e Buscar Usuários</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 2 | 🏷️ feature, usuarios, opcional | ⏱️ 1h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start usuarios/consultas</code>
+                        </div>
+
+                        <h2 class="text-2xl font-bold mt-8 mb-4 border-b pb-2">🟡 SPRINT 1 - DEV 3 (tarefas.py)</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 13: Estrutura do Módulo Tarefas</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ feature, tarefas, base | ⏱️ 1h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start tarefas/estrutura-base</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 14: Criar Tarefa</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ feature, tarefas, prioridade-alta | ⏱️ 3h | ⚠️ Depende de: Card 13, Card 18</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start tarefas/criar-tarefa</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 15: Listar Tarefas</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ feature, tarefas, prioridade-alta | ⏱️ 2h | ⚠️ Depende de: Card 14</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start tarefas/listar-tarefas</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 16: Editar Tarefa</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ feature, tarefas, prioridade-media | ⏱️ 2h | ⚠️ Depende de: Card 15</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start tarefas/editar-tarefa</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 17: Excluir e Concluir Tarefa</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ feature, tarefas, prioridade-media | ⏱️ 2h | ⚠️ Depende de: Card 15</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start tarefas/excluir-concluir</code>
+                        </div>
+
+                        <h2 class="text-2xl font-bold mt-8 mb-4 border-b pb-2">🟣 SPRINT 1 - DEV 4 (relatorios.py e utils/arquivos.py)</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 18: Módulo de Persistência (arquivos.py)</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 4 | 🏷️ feature, utils, prioridade-alta, bloqueador | ⏱️ 3h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start utils/persistencia-json</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 19: Relatório de Tarefas Concluídas</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 4 | 🏷️ feature, relatorios, prioridade-media | ⏱️ 2h | ⚠️ Depende de: Card 18</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start relatorios/tarefas-concluidas</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 20: Relatório de Tarefas Pendentes</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 4 | 🏷️ feature, relatorios, prioridade-media | ⏱️ 2h | ⚠️ Depende de: Card 18</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start relatorios/tarefas-pendentes</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 21: Relatório de Produtividade</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 4 | 🏷️ feature, relatorios, prioridade-baixa | ⏱️ 2h | ⚠️ Depende de: Card 19, Card 20</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start relatorios/produtividade</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 22: Exportar Relatório para TXT</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 4 | 🏷️ feature, relatorios, prioridade-baixa | ⏱️ 2h | ⚠️ Depende de: Card 21</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start relatorios/exportar-txt</code>
+                        </div>
+                    </div>
+
+                    <div class="sprint-group" data-sprint-id="sprint-2">
+                        <h2 class="text-2xl font-bold mb-4 border-b pb-2">🔴 SPRINT 2 - INTEGRAÇÃO E TESTES</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 23: Integração Completa dos Módulos</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ integração, prioridade-alta, bloqueador | ⏱️ 4h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start integracao/final</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 24: Testes de Validação</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ testes, qualidade, prioridade-alta | ⏱️ 3h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow bugfix start testes/validacao-geral</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 25: Tratamento de Erros e Edge Cases</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ qualidade, refatoração | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start qualidade/edge-cases</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 26: Refatoração e Clean Code</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ refatoração, qualidade | ⏱️ 3h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start qualidade/refactor-pep8</code>
+                        </div>
+                    </div>
+                    
+                    <div class="sprint-group" data-sprint-id="sprint-3">
+                        <h2 class="text-2xl font-bold mb-4 border-b pb-2">📚 SPRINT 3 - DOCUMENTAÇÃO E APRESENTAÇÃO</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 27: Documentação Completa do Código</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ documentação, prioridade-alta | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start docs/docstrings-codigo</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 28: README.md Completo</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ documentação, prioridade-alta | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start docs/readme-completo</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 29: CONTRIBUTING.md e Guias</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 2 | 🏷️ documentação, opcional | ⏱️ 1h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start docs/contributing</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 30: Preparar Apresentação</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ apresentação, prioridade-alta | ⏱️ 3h</p>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 31: Ensaio da Apresentação</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Todos | 🏷️ apresentação, prioridade-alta | ⏱️ 2h</p>
+                        </div>
+                    </div>
+
+                    <div class="sprint-group" data-sprint-id="extras">
+                        <h2 class="text-2xl font-bold mb-4 border-b pb-2">🚨 CARDS EXTRAS - Se Sobrar Tempo</h2>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 32: Melhorias de Interface (Opcional)</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 1 | 🏷️ extra, enhancement, baixa-prioridade | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start extra/melhoria-ui</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 33: Sistema de Prioridades (Opcional)</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ extra, enhancement, baixa-prioridade | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start extra/prioridade-tarefas</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 34: Busca de Tarefas (Opcional)</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 3 | 🏷️ extra, enhancement, baixa-prioridade | ⏱️ 1h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start extra/busca-tarefas</code>
+                        </div>
+                        <div class="bg-white p-6 rounded-lg shadow-md">
+                            <h3 class="text-lg font-semibold text-blue-700">Card 35: Backup Automático (Opcional)</h3>
+                            <p class="text-sm text-gray-500 mb-2">👤 Dev 4 | 🏷️ extra, enhancement, baixa-prioridade | ⏱️ 2h</p>
+                            <code class="block bg-gray-100 text-gray-800 p-2 rounded font-mono text-sm mt-2">git flow feature start extra/backup-json</code>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="content-strategy" class="card-content">
+                <p class="text-gray-700 mb-6">
+                    Esta seção detalha as estratégias de processo e as boas práticas definidas no plano do projeto. Explore os acordeões para ver as otimizações de fluxo.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div>
+                        <h2 class="text-2xl font-semibold mb-4">🚀 Otimizações de Processo</h2>
+                        <div class="space-y-2" id="accordion-container">
+                            <div class="bg-white rounded-lg shadow-md">
+                                <button class="accordion-toggle w-full flex justify-between items-center p-5 font-semibold text-left">
+                                    <span>A. Daily Standups (15min/dia)</span>
+                                    <span class="accordion-icon">+</span>
+                                </button>
+                                <div class="accordion-content p-5 border-t border-gray-200">
+                                    <p class="font-medium">Formato:</p>
+                                    <ul class="list-disc list-inside text-gray-600 mt-2">
+                                        <li>O que fiz ontem?</li>
+                                        <li>O que farei hoje?</li>
+                                        <li>Tenho algum bloqueio?</li>
+                                        <li>Preciso de ajuda com algo?</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-md">
+                                <button class="accordion-toggle w-full flex justify-between items-center p-5 font-semibold text-left">
+                                    <span>B. Pair Programming Estratégico</span>
+                                    <span class="accordion-icon">+</span>
+                                </button>
+                                <div class="accordion-content p-5 border-t border-gray-200">
+                                    <p class="font-medium">Momentos Chave:</p>
+                                    <ul class="list-disc list-inside text-gray-600 mt-2">
+                                        <li>Card 23 (Integração) - TODOS juntos</li>
+                                        <li>Card 18 (Persistência) - Dev 4 com Dev 2 ou 3</li>
+                                        <li>Resolução de conflitos</li>
+                                        <li>Code review - Pares rotativos</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="bg-white rounded-lg shadow-md">
+                                <button class="accordion-toggle w-full flex justify-between items-center p-5 font-semibold text-left">
+                                    <span>C. Code Review Eficiente</span>
+                                    <span class="accordion-icon">+</span>
+                                </button>
+                                <div class="accordion-content p-5 border-t border-gray-200">
+                                    <p class="font-medium">Checklist de Review:</p>
+                                    <ul class="list-disc list-inside text-gray-600 mt-2">
+                                        <li>Código segue padrões definidos?</li>
+                                        <li>Funções têm docstrings?</li>
+                                        <li>Tratamento de erros adequado?</li>
+                                        <li>Testes foram feitos?</li>
+                                        <li>Conflitos resolvidos?</li>
+                                        <li>Conventional commits usados?</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h2 class="text-2xl font-semibold mb-4 text-green-600">🏆 Boas Práticas (DOs)</h2>
+                            <div class="bg-white p-5 rounded-lg shadow-md">
+                                <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                    <li>Commits pequenos e frequentes</li>
+                                    <li>Pull de `develop` antes de começar</li>
+                                    <li>Testar antes de fazer PR</li>
+                                    <li>Code review em até 24h</li>
+                                    <li>Atualizar Trello diariamente</li>
+                                    <li>Documentar enquanto desenvolve</li>
+                                    <li>Comunicar bloqueios imediatamente</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div>
+                            <h2 class="text-2xl font-semibold mb-4 text-red-600">❌ Más Práticas (DON'Ts)</h2>
+                            <div class="bg-white p-5 rounded-lg shadow-md">
+                                <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                    <li>Fazer push direto para `main`/`develop`</li>
+                                    <li>Deixar PR aberto por dias</li>
+                                    <li>Ignorar padrões de código</li>
+                                    <li>Fazer commit de código quebrado</li>
+                                    <li>Ignorar o Trello</li>
+                                    <li>Deixar para testar no final</li>
+                                    <li>Trabalhar isolado</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="content-guides" class="card-content space-y-8">
+                <p class="text-gray-700 mb-6">
+                    Esta seção é o "Manual do Desenvolvedor". Ela contém o setup inicial do projeto, guias de ferramentas (Trello, Git), padrões de código e um gerador de comandos para facilitar seu trabalho.
+                </p>
+
+                <nav class="mb-6 flex flex-wrap gap-2">
+                    <button class="sub-nav-button active py-2 px-4 rounded-lg font-medium" data-target="sub-content-generator">
+                        Gerador de Comandos
+                    </button>
+                    <button class="sub-nav-button py-2 px-4 rounded-lg font-medium" data-target="sub-content-setup">
+                        Guia de Setup (Início)
+                    </button>
+                    <button class="sub-nav-button py-2 px-4 rounded-lg font-medium" data-target="sub-content-workflow">
+                        Guia de Trabalho (Dia a Dia)
+                    </button>
+                    <button class="sub-nav-button py-2 px-4 rounded-lg font-medium" data-target="sub-content-standards">
+                        Padrões de Código & Docs
+                    </button>
+                    <button class="sub-nav-button py-2 px-4 rounded-lg font-medium" data-target="sub-content-advanced">
+                        Guias Avançados (Git)
+                    </button>
+                </nav>
+
+                <div id="sub-content-generator" class="sub-card-content active bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-semibold mb-4">Gerador de Comandos</h2>
+                    <p class="text-gray-600 mb-6">Use estas ferramentas para gerar seus comandos de `feature` e `commit` no formato padrão do projeto.</p>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="space-y-4">
+                            <h3 class="font-semibold text-lg text-blue-700">1. Gerar Comando de Feature</h3>
+                            <div>
+                                <label for="feature-name-input" class="block text-sm font-medium text-gray-700">Nome da Feature (ex: usuarios/login)</label>
+                                <input type="text" id="feature-name-input" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="modulo/descricao-curta">
+                            </div>
+                            <button id="generate-feature-btn" class="py-2 px-4 bg-blue-600 text-white font-medium rounded-lg shadow-md hover:bg-blue-700">Gerar Comando</label>
+                            <div id="feature-output" class="command-output">
+                                <span class="placeholder">git flow feature start ...</span>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <h3 class="font-semibold text-lg text-blue-700">2. Gerar Comando de Commit</h3>
+                            <div>
+                                <label for="commit-type-select" class="block text-sm font-medium text-gray-700">Tipo</label>
+                                <select id="commit-type-select" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
+                                    <option>feat</option>
+                                    <option>fix</option>
+                                    <option>docs</option>
+                                    <option>style</option>
+                                    <option>refactor</option>
+                                    <option>chore</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="commit-scope-input" class="block text-sm font-medium text-gray-700">Escopo (ex: usuarios, main, tarefas)</label>
+                                <input type="text" id="commit-scope-input" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="modulo">
+                            </div>
+                            <div>
+                                <label for="commit-message-input" class="block text-sm font-medium text-gray-700">Mensagem</label>
+                                <input type="text" id="commit-message-input" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm" placeholder="implementa funcao de login">
+                            </div>
+                            <button id="generate-commit-btn" class="py-2 px-4 bg-blue-600 text-white font-medium rounded-lg shadow-md hover:bg-blue-700">Gerar Comando</label>
+                            <div id="commit-output" class="command-output">
+                                <span class="placeholder">git commit -m "tipo(escopo): mensagem"</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 border-t pt-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-700">Explicando o Comando de Feature</h4>
+                            <p class="text-sm text-gray-600 mt-2 mb-3">O comando `git flow feature start nome` cria uma nova branch a partir da `develop`. Nosso padrão é nomear a branch como `modulo/descricao` para sabermos exatamente qual parte do código está sendo alterada.</p>
+                            <pre><code class="block bg-gray-100 text-gray-800 p-4 rounded-lg font-mono text-sm">
+# Cria a branch 'feature/usuarios/login'
+git flow feature start usuarios/login
+
+# Cria a branch 'feature/tarefas/editar-tarefa'
+git flow feature start tarefas/editar-tarefa
+                            </code></pre>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg text-gray-700">Explicando o Comando de Commit</h4>
+                            <p class="text-sm text-gray-600 mt-2 mb-3">Usamos "Conventional Commits" para criar um histórico legível. O formato é `tipo(escopo): mensagem`.</p>
+                            <ul class="list-disc list-inside text-sm space-y-1 text-gray-600 mb-3">
+                                <li><strong>tipo:</strong> `feat` (novo), `fix` (correção), `docs` (doc), etc.</li>
+                                <li><strong>escopo:</strong> O módulo que você editou (`main`, `usuarios`, `utils`).</li>
+                                <li><strong>mensagem:</strong> O que você fez (em minúsculas).</li>
+                            </ul>
+                            <pre><code class="block bg-gray-100 text-gray-800 p-4 rounded-lg font-mono text-sm">
+# Exemplo de nova feature no módulo 'usuarios'
+git commit -m "feat(usuarios): adiciona funcao de login"
+
+# Exemplo de correção de bug no módulo 'tarefas'
+git commit -m "fix(tarefas): corrige bug ao listar"
+                            </code></pre>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="sub-content-setup" class="sub-card-content space-y-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Guia de Setup: GitHub e Git Flow</h2>
+                        <p class="text-gray-600 mb-6">Passos iniciais para configurar o repositório (Dev 1) e o ambiente local (Todos).</p>
+                        
+                        <h3 class="font-semibold text-lg text-blue-700">Passo 1: Configuração do Repositório (Dev 1)</h3>
+                        <ol class="list-decimal list-inside text-gray-700 space-y-2 my-2 pl-4">
+                            <li>Crie o repositório `taskflow-equipeX` no GitHub.</li>
+                            <li>Adicione todos os membros como "Collaborators".</li>
+                            <li>Clone o repositório: `git clone [URL]`</li>
+                            <li>Execute `git flow init` e aceite os padrões (branches `main` e `develop`).</li>
+                        </ol>
+
+                        <h3 class="font-semibold text-lg text-blue-700 mt-6">Passo 1.5: Criar Estrutura de Arquivos (Dev 1)</h3>
+                        <p class="text-gray-600 mb-2">Após clonar e rodar `git flow init`, crie a estrutura de arquivos. Copie e cole este comando no seu terminal (dentro da pasta `taskflow-equipeX`):</p>
+                        <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+mkdir utils
+
+touch main.py \
+      usuarios.py \
+      tarefas.py \
+      relatorios.py \
+      utils/arquivos.py \
+      README.md \
+      .gitignore
+
+echo ".vscode/" >> .gitignore
+echo "__pycache__/" >> .gitignore
+echo "*.json" >> .gitignore
+                        </code></pre>
+                        <p class="text-gray-600 mt-2 mb-2">Após rodar o script, envie a estrutura inicial:</p>
+                        <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+git add .
+git commit -m "chore: setup inicial do projeto e estrutura de arquivos"
+git push origin main
+git push origin develop
+                        </code></pre>
+
+                        <h3 class="font-semibold text-lg text-blue-700 mt-6">Passo 2: Segurança de PR (Branch Protection) (Dev 1)</h3>
+                         <p class="text-gray-600 mb-2">Configure regras no GitHub para proteger suas branches principais.</p>
+                        <ol class="list-decimal list-inside text-gray-700 space-y-2 my-2 pl-4">
+                            <li>No GitHub, vá para o repositório > Settings > Branches.</li>
+                            <li>Clique em "Add branch protection rule".</li>
+                            <li>Em "Branch name pattern", digite `main`.</li>
+                            <li>Marque a opção **"Require a pull request before merging"**.</li>
+                            <li>Marque a opção **"Require approvals"** (defina como 1).</li>
+                            <li>Clique em "Create".</li>
+                            <li>Repita o processo para a branch `develop`.</li>
+                        </ol>
+
+                        <h3 class="font-semibold text-lg text-blue-700 mt-6">Passo 3: Adicionar Template de PR (Dev 1)</h3>
+                         <p class="text-gray-600 mb-2">Para que o template de PR apareça automaticamente, crie o arquivo no GitHub.</p>
+                        <ol class="list-decimal list-inside text-gray-700 space-y-2 my-2 pl-4">
+                            <li>No seu computador, na pasta do projeto (`taskflow-equipeX`), crie uma nova pasta chamada `.github` (com o ponto no início).</li>
+                            <li>Dentro da pasta `.github`, crie um arquivo de texto chamado `PULL_REQUEST_TEMPLATE.md`.</li>
+                            <li>Abra este arquivo e cole o conteúdo do "Template de Pull Request" (que está na aba `Padrões de Código & Docs`).</li>
+                            <li>Salve o arquivo.</li>
+                            <li>Faça o commit e envie para a `develop`:</li>
+                        </ol>
+                        <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto mt-2">
+git checkout develop
+git add .github/PULL_REQUEST_TEMPLATE.md
+git commit -m "chore: adiciona template de pull request"
+git push origin develop
+                        </code></pre>
+
+                        <h3 class="font-semibold text-lg text-blue-700 mt-6">Passo 4: Configuração Local (Todos os Devs)</h3>
+                        <p class="text-gray-600 mb-2">Cada membro da equipe deve rodar estes comandos em sua máquina.</p>
+                        <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+# 1. Clone o repositório (se ainda não o fez)
+git clone [URL_DO_REPO]
+cd taskflow-equipeX
+
+# 2. Configure seu nome e email
+git config user.name "Seu Nome"
+git config user.email "seu@email.com"
+
+# 3. Inicialize o GitFlow
+git flow init
+                        </code></pre>
+                        <p class="text-gray-700 mt-2">Ao rodar `git flow init`, apenas pressione "Enter" para aceitar todos os nomes padrão (`main`, `develop`, `feature/`, etc.).</p>
+                    </div>
+                </div>
+
+                <div id="sub-content-workflow" class="sub-card-content space-y-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Guia do Trello: Colunas e Cards</h2>
+                        <h3 class="font-semibold text-lg text-blue-700">Fluxo de Colunas</h3>
+                        <p class="text-gray-600 mb-4">Mova seus cards seguindo este fluxo para manter a equipe sincronizada.</p>
+                        <div class="flex flex-col md:flex-row items-center justify-center gap-2 md:gap-4">
+                            <span class="bg-gray-800 text-white py-2 px-3 rounded-lg font-mono text-sm shadow-md">📋 Backlog</span>
+                            <span class="text-2xl font-bold text-gray-400">&rarr;</span>
+                            <span class="bg-blue-100 text-blue-800 py-2 px-3 rounded-lg font-mono text-sm shadow-md">🔄 To Do</span>
+                            <span class="text-2xl font-bold text-gray-400">&rarr;</span>
+                            <span class="bg-yellow-100 text-yellow-800 py-2 px-3 rounded-lg font-mono text-sm shadow-md">💻 In Progress</span>
+                            <span class="text-2xl font-bold text-gray-400">&rarr;</span>
+                            <span class="bg-purple-100 text-purple-800 py-2 px-3 rounded-lg font-mono text-sm shadow-md">👀 Code Review</span>
+                            <span class="text-2xl font-bold text-gray-400">&rarr;</span>
+                            <span class="bg-green-100 text-green-800 py-2 px-3 rounded-lg font-mono text-sm shadow-md">✅ Done</span>
+                        </div>
+
+                        <h3 class="font-semibold text-lg text-blue-700 mt-6">Como Escrever um Bom Card</h3>
+                        <p class="text-gray-600 mb-4">Cards claros evitam retrabalho. Siga esta estrutura:</p>
+                        <ul class="list-disc list-inside space-y-4 text-gray-700">
+                            <li>
+                                <strong>Título:</strong> Deve ser uma ação clara e direta.
+                                <br><span class="text-xs font-mono bg-gray-100 p-1 rounded">Ex: `🎨 MAIN - Criar Menu Principal do Sistema`</span>
+                            </li>
+                            <li>
+                                <strong>Descrição:</strong> O "porquê" e o "o quê". Explique o objetivo do card.
+                                <br><span class="text-xs font-mono bg-gray-100 p-1 rounded">Ex: `Implementar menu interativo no terminal com todas as opções do sistema (Login, Cadastro, Sair).`</span>
+                            </li>
+                            <li>
+                                <strong>Checklist (Obrigatório):</strong> Quebre a tarefa em sub-passos.
+                                <br><span class="text-xs font-mono bg-gray-100 p-1 rounded">Ex: `[ ] Criar função exibir_menu()`, `[ ] Adicionar loop principal`, `[ ] Tratar entrada inválida`</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Guia Rápido: Fluxo de Comandos Git</h2>
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-semibold text-lg text-blue-700">Fase 1: Iniciar uma Nova Tarefa</h4>
+                                <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+# 1. Volte para a 'develop' e atualize
+git checkout develop
+git pull origin develop
+
+# 2. Inicie sua feature (veja o nome na Aba "Backlog")
+git flow feature start usuarios/cadastro
+                        </code></pre>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg text-blue-700">Fase 2: Trabalhar e Fazer Commits</h4>
+                                <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+# (Escreva seu código...)
+
+# 1. Adicione seus arquivos modificados
+git add .
+
+# 2. Crie o commit (use o Gerador de Comandos)
+git commit -m "feat(usuarios): implementa funcao de cadastro"
+                        </code></pre>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg text-blue-700">Fase 3: Publicar e Criar Pull Request (PR)</h4>
+                                <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+# 1. Envie sua branch para o GitHub
+git push origin feature/usuarios/cadastro
+
+# 2. Vá ao GitHub, crie o Pull Request (base: develop)
+# 3. Preencha o template, adicione revisores
+# 4. Mova o card no Trello para "Code Review"
+                        </code></pre>
+                            </div>
+                            <div>
+                                <h4 class="font-semibold text-lg text-blue-700">Fase 4: Limpeza (Após o PR ser 'mergeado')</h4>
+                                <pre><code class="block bg-gray-800 text-white p-4 rounded-lg font-mono text-sm overflow-x-auto">
+# 1. Volte para a 'develop'
+git checkout develop
+
+# 2. Puxe o código (que agora inclui seu trabalho)
+git pull origin develop
+
+# 3. Delete sua branch local (ela não é mais necessária)
+git branch -d feature/usuarios/cadastro
+                        </code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="sub-content-standards" class="sub-card-content space-y-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Padrões de Nomenclatura (Commits & Features)</h2>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div>
+                                <h3 class="font-semibold text-lg text-blue-700">Features</h3>
+                                <p class="mb-2 text-gray-600">Padrão: `modulo/descricao-curta`</p>
+                                <code class="block bg-gray-100 text-gray-800 p-3 rounded font-mono text-sm">git flow feature start usuarios/cadastro</code>
+                                <p class="font-medium mt-4 mb-2">Exemplos:</p>
+                                <ul class="list-disc list-inside text-sm space-y-1">
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">usuarios/login</code></li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">tarefas/editar-tarefa</code></li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">main/menu-principal</code></li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h3 class="font-semibold text-lg text-blue-700">Commits</h3>
+                                <p class="mb-2 text-gray-600">Padrão: `tipo(escopo): mensagem`</p>
+                                <code class="block bg-gray-100 text-gray-800 p-3 rounded font-mono text-sm">git commit -m "feat(usuarios): adiciona funcao de login"</code>
+                                <p class="font-medium mt-4 mb-2">Tipos Principais:</p>
+                                <ul class="list-disc list-inside text-sm space-y-1">
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">feat</code>: Nova funcionalidade</li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">fix</code>: Correção de bug</li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">docs</code>: Apenas documentação</li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">style</code>: Formatação, PEP 8</li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">refactor</code>: Reescrita de código</li>
+                                    <li><code class="font-mono bg-gray-100 px-1 rounded">chore</code>: Configuração, .gitignore</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Padrões de Código Python</h2>
+                        <h3 class="font-semibold text-lg text-blue-700">PEP 8 e Docstrings</h3>
+                        <p class="text-gray-600 mb-4">Todo código deve seguir o guia de estilo PEP 8. Toda função deve ter uma docstring clara.</p>
+                        <pre><code class="block bg-gray-100 text-gray-800 p-4 rounded-lg font-mono text-sm overflow-x-auto">
+def salvar_dados(dados: list, arquivo: str) -> bool:
+    """Salva uma lista de dados em um arquivo JSON.
+
+    Args:
+        dados (list): A lista de dicionários a ser salva.
+        arquivo (str): O nome do arquivo (ex: 'usuarios.json').
+
+    Returns:
+        bool: True se os dados foram salvos, False se ocorreu um erro.
+        
+    Raises:
+        IOError: Se houver um problema ao escrever no arquivo.
+    """
+    try:
+        with open(arquivo, 'w', encoding='utf-8') as f:
+            json.dump(dados, f, indent=4)
+        return True
+    except IOError as e:
+        print(f"Erro ao salvar arquivo {arquivo}: {e}")
+        return False
+
+                        </code></pre>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Template de Pull Request (PR)</h2>
+                        <p class="text-gray-600 mb-2">Este é o conteúdo para o arquivo `.github/PULL_REQUEST_TEMPLATE.md` e para a descrição de cada PR.</p>
+                        <pre><code class="block bg-gray-100 text-gray-800 p-4 rounded-lg font-mono text-sm overflow-x-auto">
+## 🎯 Descrição
+<!-- O que esta PR faz? Qual funcionalidade foi implementada? -->
+<!-- Ex: Implementa as funções de cadastro e login do módulo de usuários. -->
+
+## 🔗 Card do Trello
+<!-- Cole o link do Card do Trello aqui -->
+Link: [URL_DO_CARD]
+
+## 📁 Módulos Afetados
+<!-- Quais arquivos foram alterados? -->
+- `usuarios.py`
+- `utils/arquivos.py`
+
+## 📝 Changelog
+<!-- O que mudou de fato? -->
+- Adicionada função `cadastrar_usuario()`
+- Adicionada função `realizar_login()`
+- Modificada `salvar_dados()` para tratar exceções
+
+## ✅ Checklist
+- [x] Eu testei localmente as alterações propostas.
+- [x] Eu segui os padrões de Conventional Commits.
+- [x] Meu código segue as boas práticas e está modularizado.
+- [x] Eu atualizei o card no Trello para 'Code Review'.
+                        </code></pre>
+                    </div>
+                </div>
+
+                <div id="sub-content-advanced" class="sub-card-content space-y-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Guia Avançado: Code Review</h2>
+                        <h3 class="font-semibold text-lg text-blue-700">Checklist para o Revisor</h3>
+                        <p class="text-gray-600 mb-4">Ao revisar o PR de um colega, verifique estes pontos:</p>
+                        <ul class="list-disc list-inside text-gray-700 space-y-2">
+                            <li><strong>Entendimento:</strong> O PR faz o que o Card do Trello pedia?</li>
+                            <li><strong>Padrões:</strong> O código segue o PEP 8 e os padrões do projeto?</li>
+                            <li><strong>Commits:</strong> As mensagens de commit estão no formato `tipo(escopo): msg`?</li>
+                            <li><strong>Lógica:</strong> Existe alguma lógica complexa que pode ser simplificada?</li>
+                            <li><strong>Erros:</strong> O código trata exceções (ex: `try...except`)?</li>
+                            <li><strong>Legibilidade:</strong> As variáveis e funções têm nomes claros?</li>
+                            <li><strong>Testes:</strong> O autor testou o código? (Confie no checklist do PR).</li>
+                            <li><strong>Não seja rude:</strong> Sugira melhorias, não critique. Use "Que tal fazer..." em vez de "Isso está errado".</li>
+                        </ul>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-lg shadow-md">
+                        <h2 class="text-2xl font-semibold mb-4">Guia Avançado: Resolvendo Conflitos de Merge</h2>
+                        <p class="text-gray-600 mb-4">Conflitos acontecem quando você e um colega editam a *mesma linha* de um arquivo. Não se desespere. Siga os passos:</p>
+                        
+                        <h3 class="font-semibold text-lg text-blue-700">Cenário: Você tentou rodar `git pull origin develop` e recebeu um erro de conflito.</h3>
+                        
+                        <ol class="list-decimal list-inside text-gray-700 space-y-4 my-2 pl-4">
+                            <li>
+                                <strong>Identifique os arquivos:</strong>
+                                <pre><code class="block bg-gray-800 text-white p-2 rounded-lg font-mono text-sm overflow-x-auto mt-2">git status</code></pre>
+                                <p class="text-sm text-gray-500 mt-1">O Git mostrará os arquivos em conflito em "Unmerged paths".</p>
+                            </li>
+                            <li>
+                                <strong>Abra o(s) arquivo(s):</strong> No VS Code (ou seu editor), você verá marcações estranhas:
+                                <pre><code class="block bg-gray-100 text-gray-800 p-3 rounded font-mono text-sm mt-2">
+&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+# Seu código local está aqui
+=======
+# O código do colega (da 'develop') está aqui
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; [hash do commit]
+                                </code></pre>
+                            </li>
+                            <li>
+                                <strong>Edite o arquivo:</strong> Apague as linhas `<<<<<<<`, `=======`, `>>>>>>>` e **decida qual código deve ficar**. Você pode manter o seu, o do colega, ou uma mistura dos dois.
+                            </li>
+                            <li>
+                                <strong>Salve e marque como resolvido:</strong>
+                                <pre><code class="block bg-gray-800 text-white p-2 rounded-lg font-mono text-sm overflow-x-auto mt-2">
+# Adicione o arquivo que você acabou de editar
+git add nome_do_arquivo_com_conflito.py
+                                </code></pre>
+                            </li>
+                            <li>
+                                <strong>Finalize o merge:</strong>
+                                <pre><code class="block bg-gray-800 text-white p-2 rounded-lg font-mono text-sm overflow-x-auto mt-2">
+# O GitFlow/Git pode pedir um commit de merge, apenas continue
+git commit
+                        </code></pre>
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            const chartData = {
+                sprintHours: {
+                    labels: ['Sprint 0 (Setup)', 'Sprint 1 (Core)', 'Sprint 2 (Testes)', 'Sprint 3 (Docs)', 'Extras'],
+                    data: [2.5, 40, 12, 10, 7]
+                },
+                cardTypes: {
+                    labels: ['Feature', 'Setup', 'Integração/Testes', 'Documentação', 'Extras'],
+                    data: [15, 3, 4, 5, 4]
+                },
+                sprint1Modules: {
+                    labels: ['Main (Dev 1)', 'Usuários (Dev 2)', 'Tarefas (Dev 3)', 'Relatórios/Utils (Dev 4)'],
+                    data: [10, 9, 10, 11]
+                }
+            };
+            
+            function createSprintHoursChart() {
+                const ctx = document.getElementById('sprintHoursChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: chartData.sprintHours.labels,
+                        datasets: [{
+                            label: 'Horas Estimadas',
+                            data: chartData.sprintHours.data,
+                            backgroundColor: [
+                                'rgba(107, 114, 128, 0.7)',
+                                'rgba(59, 130, 246, 0.7)',
+                                'rgba(239, 68, 68, 0.7)',
+                                'rgba(16, 185, 129, 0.7)',
+                                'rgba(245, 158, 11, 0.7)'
+                            ],
+                            borderColor: [
+                                'rgba(107, 114, 128, 1)',
+                                'rgba(59, 130, 246, 1)',
+                                'rgba(239, 68, 68, 1)',
+                                'rgba(16, 185, 129, 1)',
+                                'rgba(245, 158, 11, 1)'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => `${context.label}: ${context.raw}h`
+                                }
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: { display: true, text: 'Horas (h)' }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function createCardTypeChart() {
+                const ctx = document.getElementById('cardTypeChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: chartData.cardTypes.labels,
+                        datasets: [{
+                            label: 'Nº de Cards',
+                            data: chartData.cardTypes.data,
+                            backgroundColor: [
+                                'rgba(59, 130, 246, 0.8)',
+                                'rgba(107, 114, 128, 0.8)',
+                                'rgba(239, 68, 68, 0.8)',
+                                'rgba(16, 185, 129, 0.8)',
+                                'rgba(245, 158, 11, 0.8)'
+                            ],
+                            hoverOffset: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'right' }
+                        }
+                    }
+                });
+            }
+
+            function createSprint1ModuleChart() {
+                const ctx = document.getElementById('sprint1ModuleChart')?.getContext('2d');
+                if (!ctx) return;
+                new Chart(ctx, {
+                    type: 'polarArea',
+                    data: {
+                        labels: chartData.sprint1Modules.labels,
+                        datasets: [{
+                            label: 'Horas (Sprint 1)',
+                            data: chartData.sprint1Modules.data,
+                            backgroundColor: [
+                                'rgba(59, 130, 246, 0.7)',
+                                'rgba(16, 185, 129, 0.7)',
+                                'rgba(245, 158, 11, 0.7)',
+                                'rgba(139, 92, 246, 0.7)'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: {
+                                callbacks: {
+                                    label: (context) => `${context.label}: ${context.raw}h`
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            createSprintHoursChart();
+            createCardTypeChart();
+            createSprint1ModuleChart();
+
+            const navButtons = document.querySelectorAll('.nav-button');
+            const contentSections = document.querySelectorAll('.card-content');
+            
+            navButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    navButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+                    
+                    const targetId = button.getAttribute('data-target');
+                    contentSections.forEach(section => {
+                        section.classList.toggle('active', section.id === targetId);
+                    });
+                });
+            });
+
+            const filterButtons = document.querySelectorAll('.backlog-filter-btn');
+            const sprintGroups = document.querySelectorAll('.sprint-group');
+
+            filterButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    filterButtons.forEach(btn => {
+                        btn.classList.remove('active', 'bg-blue-600', 'text-white');
+                        btn.classList.add('bg-gray-200', 'text-gray-700');
+                    });
+                    
+                    button.classList.add('active', 'bg-blue-600', 'text-white');
+                    button.classList.remove('bg-gray-200', 'text-gray-700');
+                    
+                    const filter = button.getAttribute('data-sprint');
+                    
+                    sprintGroups.forEach(group => {
+                        const sprintId = group.getAttribute('data-sprint-id');
+                        group.style.display = (filter === 'all' || sprintId === filter) ? 'block' : 'none';
+                    });
+                });
+            });
+
+            const accordionToggles = document.querySelectorAll('.accordion-toggle');
+            accordionToggles.forEach(toggle => {
+                toggle.addEventListener('click', () => {
+                    const content = toggle.nextElementSibling;
+                    const icon = toggle.querySelector('.accordion-icon');
+                    
+                    content.classList.toggle('hidden');
+                    if (content.classList.contains('hidden')) {
+                        content.style.display = 'none';
+                        icon.textContent = '+';
+                    } else {
+                        content.style.display = 'block';
+                        icon.textContent = '-';
+                    }
+                });
+            });
+
+            const subNavButtons = document.querySelectorAll('.sub-nav-button');
+            const subContentSections = document.querySelectorAll('.sub-card-content');
+
+            if (subNavButtons.length > 0) {
+                subNavButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        subNavButtons.forEach(btn => btn.classList.remove('active'));
+                        button.classList.add('active');
+                        
+                        const targetId = button.getAttribute('data-target');
+                        subContentSections.forEach(section => {
+                            section.classList.toggle('active', section.id === targetId);
+                        });
+                    });
+                });
+            }
+
+            const featureNameInput = document.getElementById('feature-name-input');
+            const generateFeatureBtn = document.getElementById('generate-feature-btn');
+            const featureOutput = document.getElementById('feature-output');
+            
+            const commitTypeSelect = document.getElementById('commit-type-select');
+            const commitScopeInput = document.getElementById('commit-scope-input');
+            const commitMessageInput = document.getElementById('commit-message-input');
+            const generateCommitBtn = document.getElementById('generate-commit-btn');
+            const commitOutput = document.getElementById('commit-output');
+
+            if (generateFeatureBtn) {
+                generateFeatureBtn.addEventListener('click', () => {
+                    const featureName = featureNameInput.value.trim();
+                    if (featureName) {
+                        featureOutput.innerHTML = `git flow feature start ${featureName}`;
+                    } else {
+                        featureOutput.innerHTML = `<span class="placeholder">git flow feature start ...</span>`;
+                    }
+                });
+            }
+            
+            if (generateCommitBtn) {
+                generateCommitBtn.addEventListener('click', () => {
+                    const type = commitTypeSelect.value;
+                    const scope = commitScopeInput.value.trim();
+                    const message = commitMessageInput.value.trim();
+                    
+                    if (message) {
+                        if (scope) {
+                            commitOutput.innerHTML = `git commit -m "${type}(${scope}): ${message}"`;
+                        } else {
+                            commitOutput.innerHTML = `git commit -m "${type}: ${message}"`;
+                        }
+                    } else {
+                        commitOutput.innerHTML = `<span class="placeholder">git commit -m "tipo(escopo): mensagem"</span>`;
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
